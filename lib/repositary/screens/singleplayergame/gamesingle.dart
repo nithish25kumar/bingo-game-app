@@ -410,7 +410,7 @@ class _GamesingleState extends State<Gamesingle> {
           radius: 15,
           backgroundImage: photoUrl != null && photoUrl.isNotEmpty
               ? NetworkImage(photoUrl)
-              : AssetImage("assets/images/default_avatar.png") as ImageProvider,
+              : AssetImage("assets/images/download.png") as ImageProvider,
         ),
         SizedBox(width: 15),
         Text(name, style: TextStyle(color: Colors.white70)),
