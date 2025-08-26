@@ -15,10 +15,16 @@ VIT University, Vellore
 
 🚀 **Features**
 
-🔐 Google Sign-In
-🎲 Multiple Bingo Rooms
-🕹️ Real-Time Multiplayer Gameplay
-📢 Instant Win Notifications
-🎨 Colorful & Modern UI
-🧠 State Management using Cubit and GetIt
+🔐 Google Sign-In – Seamless authentication with your Google account.
 
+🎲 Multiple Bingo Rooms – Join or create different rooms for diverse gameplay.
+
+🕹️ Real-Time Multiplayer Gameplay – Play with friends or players worldwide instantly.
+
+📢 Instant Win Notifications – Get notified the moment someone wins.
+
+🎨 Colorful & Modern UI – A visually appealing and responsive design.
+
+🧠 State Management using Cubit & GetIt – Efficient, scalable, and maintainable architecture.
+
+🤖 Single-Player Mode with Bot – Play against an AI-powered bot with synced boards.
