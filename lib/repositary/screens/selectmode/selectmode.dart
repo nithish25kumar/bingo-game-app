@@ -1,6 +1,5 @@
 import 'package:bingo/repositary/screens/singleplayergame/gamesettingsingle.dart';
 import 'package:bingo/repositary/screens/userprofile/userprofile.dart';
-import 'package:creator_profile/creator_info.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -55,8 +54,7 @@ class _SelectmodeState extends State<Selectmode> {
               children: [
                 IconButton(
                   onPressed: () {
-                    Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => Creatorpage()));
+
                   },
                   icon: Icon(
                     Icons.account_circle,
