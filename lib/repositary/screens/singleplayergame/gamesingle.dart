@@ -1,9 +1,11 @@
+import 'dart:math';
+
 import 'package:bingo/repositary/screens/widgets/uihelper.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../splashpage/splashscreen.dart';
-import 'dart:math';
+// Adjust this path to wherever your Selectmode file lives.
+import '../selectmode/selectmode.dart';
 
 class Gamesingle extends StatefulWidget {
   final Color selectedColor;
@@ -16,12 +18,14 @@ class Gamesingle extends StatefulWidget {
     required this.selectedTimer,
     required this.customBoard,
   });
+
   @override
   State<Gamesingle> createState() => _GamesingleState();
 }
 
 class _GamesingleState extends State<Gamesingle> {
-  User? user = FirebaseAuth.instance.currentUser;
+  final User? user = FirebaseAuth.instance.currentUser;
+
   int completedLines = 0;
   List<bool> bingoStrike = [false, false, false, false, false];
 
@@ -93,7 +97,7 @@ class _GamesingleState extends State<Gamesingle> {
   }
 
   void botMove() {
-    if (showResult) return;
+    if (!mounted || showResult) return;
 
     List<int> unselected = [];
     for (int i = 0; i < botSelectedCells.length; i++) {
@@ -120,25 +124,28 @@ class _GamesingleState extends State<Gamesingle> {
 
   @override
   Widget build(BuildContext context) {
+    const double sideWidth = 64;
+
     return Scaffold(
-      backgroundColor: Color(0xFF171717),
+      backgroundColor: const Color(0xFF171717),
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        backgroundColor: Color(0xFF171717),
-        leadingWidth: 80,
+        backgroundColor: const Color(0xFF171717),
+        elevation: 0,
+        toolbarHeight: 72,
+        centerTitle: true,
+        leadingWidth: sideWidth,
         leading: Padding(
-          padding: EdgeInsets.only(left: 0),
+          padding: const EdgeInsets.only(left: 16),
           child: Align(
-            alignment: Alignment.center,
-            child: GestureDetector(
-              onTap: () {},
-              child: CircleAvatar(
-                radius: 30,
-                backgroundImage: user?.photoURL != null
-                    ? NetworkImage(user!.photoURL!)
-                    : AssetImage("assets/images/default_avatar.png")
-                        as ImageProvider,
-              ),
+            alignment: Alignment.centerLeft,
+            child: CircleAvatar(
+              radius: 20,
+              backgroundColor: Colors.grey.shade800,
+              backgroundImage: user?.photoURL != null
+                  ? NetworkImage(user!.photoURL!)
+                  : const AssetImage("assets/images/default_avatar.png")
+              as ImageProvider,
             ),
           ),
         ),
@@ -147,19 +154,22 @@ class _GamesingleState extends State<Gamesingle> {
           height: 40,
           width: 120,
         ),
-        centerTitle: true,
+        // Same width as leadingWidth so the logo is truly centered.
         actions: [
-          IconButton(
-            onPressed: () {
-              setState(() {
-                showexit = true;
-              });
-            },
-            icon: Icon(
-              Icons.settings,
-              color: Colors.white,
+          SizedBox(
+            width: sideWidth,
+            child: IconButton(
+              onPressed: () {
+                setState(() {
+                  showexit = true;
+                });
+              },
+              icon: const Icon(
+                Icons.settings,
+                color: Colors.white,
+              ),
             ),
-          )
+          ),
         ],
       ),
       body: Stack(
@@ -169,17 +179,17 @@ class _GamesingleState extends State<Gamesingle> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(height: 20),
+                const SizedBox(height: 20),
                 _buildPlayerRow(user?.displayName ?? 'You',
                     user?.photoURL ?? '', widget.selectedColor, bingoStrike),
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 Expanded(
                   child: _buildBoard(numbers, selectedCells, true),
                 ),
-                SizedBox(height: 20),
+                const SizedBox(height: 20),
                 _buildPlayerRow(
                     "  BOT PLAYER", null, Colors.red, botBingoStrike),
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 Expanded(
                   child: _buildBoard(botNumbers, botSelectedCells, false),
                 ),
@@ -198,7 +208,7 @@ class _GamesingleState extends State<Gamesingle> {
       height: 300,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Color(0xff373c6d),
+        color: const Color(0xff373c6d),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white),
       ),
@@ -215,24 +225,24 @@ class _GamesingleState extends State<Gamesingle> {
             return GestureDetector(
               onTap: isPlayer
                   ? () {
-                      if (!cells[index] && !showResult) {
-                        final selectedNumber = boardNumbers[index];
+                if (!cells[index] && !showResult) {
+                  final selectedNumber = boardNumbers[index];
 
-                        setState(() {
-                          cells[index] = true;
+                  setState(() {
+                    cells[index] = true;
 
-                          final botIndex = botNumbers.indexOf(selectedNumber);
-                          if (botIndex != -1) botSelectedCells[botIndex] = true;
+                    final botIndex = botNumbers.indexOf(selectedNumber);
+                    if (botIndex != -1) botSelectedCells[botIndex] = true;
 
-                          checkBingo();
-                          checkBotBingo();
-                        });
+                    checkBingo();
+                    checkBotBingo();
+                  });
 
-                        Future.delayed(Duration(milliseconds: 500), () {
-                          botMove();
-                        });
-                      }
-                    }
+                  Future.delayed(const Duration(milliseconds: 500), () {
+                    if (mounted) botMove();
+                  });
+                }
+              }
                   : null,
               child: Container(
                 decoration: BoxDecoration(
@@ -244,7 +254,7 @@ class _GamesingleState extends State<Gamesingle> {
                 alignment: Alignment.center,
                 child: Text(
                   '$num',
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -273,13 +283,14 @@ class _GamesingleState extends State<Gamesingle> {
             ),
             child: Column(
               children: [
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 Container(
-                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(8),
-                    boxShadow: [
+                    boxShadow: const [
                       BoxShadow(
                         color: Colors.black26,
                         blurRadius: 4,
@@ -287,8 +298,8 @@ class _GamesingleState extends State<Gamesingle> {
                       )
                     ],
                   ),
-                  child: Text(
-                    "Close App",
+                  child: const Text(
+                    "Exit Game",
                     style: TextStyle(
                       color: Colors.black,
                       fontWeight: FontWeight.bold,
@@ -296,8 +307,8 @@ class _GamesingleState extends State<Gamesingle> {
                     ),
                   ),
                 ),
-                SizedBox(height: 20),
-                Text(
+                const SizedBox(height: 20),
+                const Text(
                   "Do you want to exit the game?",
                   style: TextStyle(
                     fontSize: 15,
@@ -305,7 +316,7 @@ class _GamesingleState extends State<Gamesingle> {
                     fontWeight: FontWeight.w300,
                   ),
                 ),
-                SizedBox(height: 30),
+                const SizedBox(height: 30),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -318,33 +329,36 @@ class _GamesingleState extends State<Gamesingle> {
                             showexit = false;
                           });
                         },
-                        child: Text("Cancel"),
                         style: ElevatedButton.styleFrom(
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(0)),
                           backgroundColor: Colors.redAccent,
                           foregroundColor: Colors.white,
                         ),
+                        child: const Text("Cancel"),
                       ),
                     ),
-                    SizedBox(width: 20),
+                    const SizedBox(width: 20),
                     SizedBox(
                       height: 40,
                       width: 100,
                       child: ElevatedButton(
                         onPressed: () {
-                          Navigator.pushReplacement(
+                          // Clear the whole game stack and go to mode select.
+                          Navigator.pushAndRemoveUntil(
                             context,
-                            MaterialPageRoute(builder: (_) => Splashscreen()),
+                            MaterialPageRoute(
+                                builder: (_) => const Selectmode()),
+                                (route) => false,
                           );
                         },
-                        child: Text("Exit"),
                         style: ElevatedButton.styleFrom(
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(0)),
                           backgroundColor: Colors.blue,
                           foregroundColor: Colors.white,
                         ),
+                        child: const Text("Exit"),
                       ),
                     ),
                   ],
@@ -363,8 +377,8 @@ class _GamesingleState extends State<Gamesingle> {
         color: Colors.black.withOpacity(0.3),
         child: Center(
           child: Container(
-            padding: EdgeInsets.all(20),
-            margin: EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.all(20),
+            margin: const EdgeInsets.symmetric(horizontal: 20),
             decoration: BoxDecoration(
               color: Colors.grey.shade900,
               borderRadius: BorderRadius.circular(20),
@@ -375,24 +389,24 @@ class _GamesingleState extends State<Gamesingle> {
               children: [
                 Text(
                   winner,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                SizedBox(height: 20),
+                const SizedBox(height: 20),
                 ElevatedButton(
                   onPressed: () {
                     setState(() {
                       showResult = false;
                     });
                   },
-                  child: Text("Close"),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: Colors.black,
                   ),
+                  child: const Text("Close"),
                 ),
               ],
             ),
@@ -410,17 +424,17 @@ class _GamesingleState extends State<Gamesingle> {
           radius: 15,
           backgroundImage: photoUrl != null && photoUrl.isNotEmpty
               ? NetworkImage(photoUrl)
-              : AssetImage("assets/images/download.png") as ImageProvider,
+              : const AssetImage("assets/images/download.png") as ImageProvider,
         ),
-        SizedBox(width: 15),
-        Text(name, style: TextStyle(color: Colors.white70)),
-        Spacer(),
+        const SizedBox(width: 15),
+        Text(name, style: const TextStyle(color: Colors.white70)),
+        const Spacer(),
         ...['B', 'I', 'N', 'G', 'O'].asMap().entries.map(
-          (entry) {
+              (entry) {
             final idx = entry.key;
             final letter = entry.value;
             return Container(
-              margin: EdgeInsets.symmetric(horizontal: 2),
+              margin: const EdgeInsets.symmetric(horizontal: 2),
               decoration: BoxDecoration(
                 border: Border.all(color: color, width: 2),
                 borderRadius: BorderRadius.circular(50),
@@ -436,14 +450,14 @@ class _GamesingleState extends State<Gamesingle> {
                   ),
                   if (strike[idx])
                     CustomPaint(
-                      size: Size(20, 20),
+                      size: const Size(20, 20),
                       painter: CrossStrikePainter(),
                     ),
                 ],
               ),
             );
           },
-        ).toList(),
+        ),
       ],
     );
   }
@@ -455,7 +469,7 @@ class CrossStrikePainter extends CustomPainter {
     final paint = Paint()
       ..color = Colors.white
       ..strokeWidth = 2;
-    canvas.drawLine(Offset(0, 0), Offset(size.width, size.height), paint);
+    canvas.drawLine(const Offset(0, 0), Offset(size.width, size.height), paint);
     canvas.drawLine(Offset(0, size.height), Offset(size.width, 0), paint);
   }
 

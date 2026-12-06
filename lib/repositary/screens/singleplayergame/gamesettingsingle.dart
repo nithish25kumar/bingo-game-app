@@ -104,23 +104,10 @@ class _GamesettingsingleState extends State<Gamesettingsingle> {
             _colorOption(Colors.deepPurpleAccent),
             _colorOption(Colors.pink),
             _colorOption(Colors.redAccent),
-            _colorOption(Colors.green),
             _colorOption(Colors.orangeAccent),
           ]),
           SizedBox(height: 40),
-          Text("Timer:",
-              style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold)),
-          SizedBox(height: 10),
-          Row(children: [
-            _timerOption(10),
-            SizedBox(width: 10),
-            _timerOption(20),
-            SizedBox(width: 10),
-            _timerOption(30)
-          ]),
+
           SizedBox(
             height: 40,
           ),
