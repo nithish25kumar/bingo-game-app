@@ -1,10 +1,14 @@
+import 'package:bingo/domain/constants/appthemes.dart';
+import 'package:bingo/firebase_options.dart';
 import 'package:bingo/repositary/screens/splashpage/splashscreen.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
   runApp(const MyApp());
 }
 
@@ -14,12 +18,10 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Bingo-Game',
+      title: 'BingoBlitz',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: Splashscreen(),
+      theme: Appthemes.theme,
+      home: const Splashscreen(),
     );
   }
 }
