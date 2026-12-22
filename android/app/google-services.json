@@ -7,20 +7,12 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:21624455168:android:15f8d3baddffb4d4ec58e5",
+        "mobilesdk_app_id": "1:21624455168:android:524ce35387315170ec58e5",
         "android_client_info": {
-          "package_name": "com.example.bingo"
+          "package_name": "com.nithish25kumar.fivelinebingo"
         }
       },
       "oauth_client": [
-        {
-          "client_id": "21624455168-i64ce9hrgghgfa4hprftvoek6lsu4l7m.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.example.bingo",
-            "certificate_hash": "f8a65109a78b0d97a853109832e4962ee0478e06"
-          }
-        },
         {
           "client_id": "21624455168-8vtg84ad8ptde5a76vorbqddtkdjd0vh.apps.googleusercontent.com",
           "client_type": 3
