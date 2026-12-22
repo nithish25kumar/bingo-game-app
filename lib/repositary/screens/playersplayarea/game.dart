@@ -116,6 +116,7 @@ class _GameState extends State<Game> {
 
   // ------------------------------------------------------------ Firebase
 
+  /// Merges, so the join time set in the lobby (the turn order) is kept.
   Future<void> _addCurrentPlayerToRoom() async {
     if (user == null) return;
 
@@ -124,15 +125,16 @@ class _GameState extends State<Game> {
       'name': user!.displayName ?? 'Guest',
       'photoUrl': user!.photoURL ?? '',
       'color': widget.selectedColor.value,
-      'joinedAt': FieldValue.serverTimestamp(),
-    });
+    }, SetOptions(merge: true));
   }
 
   void _listenToPlayers() {
     _playersSub = _roomRef.collection('players').snapshots().listen((snapshot) {
       if (!mounted) return;
 
-      final players = snapshot.docs.map((d) => d.data()).toList();
+      final players = snapshot.docs
+          .map((d) => {...d.data(), 'uid': d.id})
+          .toList();
       players.sort((a, b) {
         final ta = a['joinedAt'] as Timestamp?;
         final tb = b['joinedAt'] as Timestamp?;

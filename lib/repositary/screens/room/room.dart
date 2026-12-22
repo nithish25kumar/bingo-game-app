@@ -230,8 +230,7 @@ class _RoomState extends State<Room> {
                                     .doc(widget.roomCode)
                                     .update({
                                   'gameStarted': true,
-                                  'currentTurnUid': firstPlayerUid,
-                                  'turnStartedAt': FieldValue.serverTimestamp(),
+                                  'currentTurn': firstPlayerUid,
                                 });
                               }
                             : null,

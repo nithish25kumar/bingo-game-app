@@ -160,6 +160,7 @@ class _JoinroomState extends State<Joinroom> {
                                     .collection('players')
                                     .doc(currentUser.uid)
                                     .set({
+                                  'uid': currentUser.uid,
                                   'name': name,
                                   'photoUrl': photoUrl,
                                   'color':
