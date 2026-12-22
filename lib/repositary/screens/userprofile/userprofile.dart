@@ -50,15 +50,13 @@ class _UserprofileState extends State<Userprofile> {
                   border: Border.all(color: Colors.redAccent, width: 5)),
               child: CircleAvatar(
                   radius: 80,
-                  backgroundImage: user?.photoURL != Null
-                      ? NetworkImage(user!.photoURL!)
-                      : AssetImage("assets/images/default_avatar.png")),
+                  backgroundImage: Uihelper.avatarImage(user?.photoURL)),
             ),
             SizedBox(
               height: 40,
             ),
             Text(
-              user?.displayName != Null ? user!.displayName! : "Guest",
+              user?.displayName ?? "Guest",
               style: TextStyle(
                 fontWeight: FontWeight.w500,
                 fontSize: 20,

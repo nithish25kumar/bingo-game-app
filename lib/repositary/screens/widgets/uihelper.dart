@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import '../../../domain/constants/appcolors.dart';
 
 class Uihelper {
+  /// Profile photo, or the bundled placeholder when there is none.
+  static ImageProvider avatarImage(String? url) => url != null && url.isNotEmpty
+      ? NetworkImage(url)
+      : const AssetImage("assets/images/download.png") as ImageProvider;
+
   static Widget CustomImage({
     required String imgurl,
     double? height,

@@ -175,10 +175,7 @@ class _GamesingleState extends State<Gamesingle> {
             child: CircleAvatar(
               radius: 20,
               backgroundColor: Colors.grey.shade800,
-              backgroundImage: user?.photoURL != null
-                  ? NetworkImage(user!.photoURL!)
-                  : const AssetImage("assets/images/default_avatar.png")
-              as ImageProvider,
+              backgroundImage: Uihelper.avatarImage(user?.photoURL),
             ),
           ),
         ),
@@ -476,9 +473,7 @@ class _GamesingleState extends State<Gamesingle> {
       children: [
         CircleAvatar(
           radius: 15,
-          backgroundImage: photoUrl != null && photoUrl.isNotEmpty
-              ? NetworkImage(photoUrl)
-              : const AssetImage("assets/images/download.png") as ImageProvider,
+          backgroundImage: Uihelper.avatarImage(photoUrl),
         ),
         const SizedBox(width: 15),
         Text(name, style: const TextStyle(color: Colors.white70)),
