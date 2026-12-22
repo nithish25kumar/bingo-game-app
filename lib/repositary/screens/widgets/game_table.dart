@@ -14,6 +14,9 @@ class GameTable extends StatelessWidget {
   final String status;
   final String detail;
   final Widget rivals;
+
+  /// Shown above the card when the player has something other to do than call.
+  final Widget? action;
   final ValueChanged<int> onTapNumber;
   final VoidCallback onExit;
 
@@ -26,6 +29,7 @@ class GameTable extends StatelessWidget {
     required this.status,
     required this.detail,
     required this.rivals,
+    this.action,
     required this.onTapNumber,
     required this.onExit,
   });
@@ -88,6 +92,7 @@ class GameTable extends StatelessWidget {
               ),
             ],
           ),
+          if (action != null) ...[const SizedBox(height: 14), action!],
           const SizedBox(height: 18),
           BingoCard(
             numbers: numbers,

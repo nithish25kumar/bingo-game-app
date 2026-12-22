@@ -253,6 +253,55 @@ void main() {
       expect(find.text('Ravi wins'), findsWidgets);
     });
 
+    testWidgets('a player who takes too long can be skipped', (tester) async {
+      await addPlayer('zoe', 'Zoe', 3);
+      await open(tester, game());
+      await tapNumber(tester, 7);
+      expect(find.text('Skip Ravi'), findsNothing);
+
+      await tester.pump(const Duration(seconds: 31));
+      await tester.tap(find.text('Skip Ravi'));
+      await tester.pumpAndSettle();
+      expect((await room())['currentTurn'], 'zoe');
+      expect(find.text('Ravi (away)'), findsOneWidget);
+
+      // The next round passes over Ravi without another wait.
+      await db.doc('rooms/ABC234').update({
+        'calledNumbers': [7, 8],
+        'currentTurn': 'me',
+      });
+      await tester.pumpAndSettle();
+      await tapNumber(tester, 9);
+      expect((await room())['currentTurn'], 'zoe');
+    });
+
+    testWidgets('a call that arrives in time removes the skip button',
+        (tester) async {
+      await open(tester, game());
+      await tapNumber(tester, 7);
+      await tester.pump(const Duration(seconds: 31));
+      expect(find.text('Skip Ravi'), findsOneWidget);
+      await db.doc('rooms/ABC234').update({
+        'calledNumbers': [7, 8],
+        'currentTurn': 'me',
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Skip Ravi'), findsNothing);
+      expect(find.text('Your turn'), findsOneWidget);
+    });
+
+    testWidgets('a skipped player can come back', (tester) async {
+      await db.doc('rooms/ABC234').update({
+        'currentTurn': 'ravi',
+        'awayPlayers': ['me'],
+      });
+      await open(tester, game());
+      await tester.tap(find.textContaining("I'm back"));
+      await tester.pumpAndSettle();
+      expect((await room())['awayPlayers'], isEmpty);
+      expect(find.textContaining("I'm back"), findsNothing);
+    });
+
     testWidgets('leaving hands over the turn', (tester) async {
       await open(tester, game(), onMenu: true);
       await tester.tap(find.byTooltip('Leave game'));
