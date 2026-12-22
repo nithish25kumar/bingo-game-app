@@ -24,7 +24,7 @@ class _GamesettingsState extends State<Gamesettings> {
   }
 
   String _generateRoomCode() {
-    const chars = 'ABCDEFGHIJKLMNPQRSTUVWXYZ123456789';
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     Random rand = Random();
     return String.fromCharCodes(Iterable.generate(
         6, (_) => chars.codeUnitAt(rand.nextInt(chars.length))));
@@ -33,6 +33,7 @@ class _GamesettingsState extends State<Gamesettings> {
   void _navigateToCustomizeBoard() async {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
+    final color = selectedColor ?? Colors.deepPurpleAccent;
 
     final userDoc = await FirebaseFirestore.instance
         .collection('users')
@@ -43,7 +44,7 @@ class _GamesettingsState extends State<Gamesettings> {
     final photoUrl = userData?['photo'] ?? '';
 
     await FirebaseFirestore.instance.collection('rooms').doc(roomCode).set({
-      'selectedColor': selectedColor?.value.toRadixString(16) ?? 'FF2196F3',
+      'selectedColor': color.toARGB32().toRadixString(16),
       'selectedTimer': selectedTimer,
       'createdAt': FieldValue.serverTimestamp(),
     });
@@ -57,16 +58,17 @@ class _GamesettingsState extends State<Gamesettings> {
       'uid': currentUser.uid,
       'name': name,
       'photoUrl': photoUrl,
-      'color': selectedColor?.value.toRadixString(16),
+      'color': color.toARGB32().toRadixString(16),
       'isHost': true,
       'joinedAt': FieldValue.serverTimestamp(),
     });
 
+    if (!mounted) return;
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
         builder: (_) => Customizeboard(
-          selectedColor: selectedColor ?? Colors.deepPurpleAccent,
+          selectedColor: color,
           selectedTimer: selectedTimer,
           roomCode: roomCode,
         ),
