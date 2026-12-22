@@ -1,5 +1,5 @@
 name: bingo
-description: "A new Flutter project."
+description: "Five Line Bingo, a turn-based bingo game."
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -28,13 +28,16 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/splash.png"
+  remove_alpha_ios: true
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "#FFC02E"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
 
 
 flutter:
   uses-material-design: true
   assets:
-    - assets/images/
+    - assets/images/google.webp
 
   fonts:
     - family: Poppins
