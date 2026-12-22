@@ -40,7 +40,7 @@ class _GamesettingsState extends State<Gamesettings> {
         .get();
     final userData = userDoc.data();
     final name = userData?['name'] ?? 'Unknown';
-    final photoUrl = userData?['photoUrl'] ?? '';
+    final photoUrl = userData?['photo'] ?? '';
 
     await FirebaseFirestore.instance.collection('rooms').doc(roomCode).set({
       'selectedColor': selectedColor?.value.toRadixString(16) ?? 'FF2196F3',
