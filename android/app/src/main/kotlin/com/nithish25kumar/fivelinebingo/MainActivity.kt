@@ -1,4 +1,4 @@
-package com.example.bingo
+package com.nithish25kumar.fivelinebingo
 
 import io.flutter.embedding.android.FlutterActivity
 

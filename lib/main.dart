@@ -18,7 +18,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'BingoBlitz',
+      title: 'Five Line Bingo',
       debugShowCheckedModeBanner: false,
       theme: Appthemes.theme,
       home: const Splashscreen(),
