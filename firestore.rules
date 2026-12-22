@@ -1,0 +1,27 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // A profile holds an email address, so only its owner can see it.
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Anyone signed in can open a room by its code, but not list all rooms.
+    match /rooms/{code} {
+      allow get, create: if signedIn();
+      // Calls, turns and the winner are written by the players in the room.
+      allow update: if signedIn() &&
+        exists(/databases/$(database)/documents/rooms/$(code)/players/$(request.auth.uid));
+
+      match /players/{uid} {
+        allow read: if signedIn();
+        allow write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+  }
+}
