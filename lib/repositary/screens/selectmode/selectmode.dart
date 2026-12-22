@@ -48,10 +48,7 @@ class _SelectmodeState extends State<Selectmode> {
               child: CircleAvatar(
                 radius: 20,
                 backgroundColor: Colors.grey.shade800,
-                backgroundImage: user?.photoURL != null
-                    ? NetworkImage(user!.photoURL!)
-                    : const AssetImage("assets/images/default_avatar.png")
-                as ImageProvider,
+                backgroundImage: Uihelper.avatarImage(user?.photoURL),
               ),
             ),
           ),
