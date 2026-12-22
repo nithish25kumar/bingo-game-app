@@ -16,6 +16,18 @@ class Selectmode extends StatefulWidget {
 class _SelectmodeState extends State<Selectmode> {
   final User? user = FirebaseAuth.instance.currentUser;
 
+  // Both buttons share this width so they line up exactly.
+  static const double _buttonWidth = 300;
+  // Leading and trailing AppBar areas share this width so the logo is centered.
+  static const double _sideWidth = 64;
+
+  void _go(Widget page) {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => page),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -26,20 +38,15 @@ class _SelectmodeState extends State<Selectmode> {
         toolbarHeight: 72,
         centerTitle: true,
         automaticallyImplyLeading: false,
-        leadingWidth: 76,
+        leadingWidth: _sideWidth,
         leading: Padding(
           padding: const EdgeInsets.only(left: 16),
           child: Align(
             alignment: Alignment.centerLeft,
             child: GestureDetector(
-              onTap: () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => Userprofile()),
-                );
-              },
+              onTap: () => _go(Userprofile()),
               child: CircleAvatar(
-                radius: 22,
+                radius: 20,
                 backgroundColor: Colors.grey.shade800,
                 backgroundImage: user?.photoURL != null
                     ? NetworkImage(user!.photoURL!)
@@ -54,9 +61,8 @@ class _SelectmodeState extends State<Selectmode> {
           height: 40,
           width: 120,
         ),
-        // Empty box the same width as the leading area, so the logo is
-        // perfectly centered on screen.
-        actions: const [SizedBox(width: 76)],
+        // Same width as the leading area, so the logo is truly centered.
+        actions: const [SizedBox(width: _sideWidth)],
       ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -64,34 +70,32 @@ class _SelectmodeState extends State<Selectmode> {
             return SingleChildScrollView(
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: SizedBox(
+                  width: double.infinity,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Uihelper.CustomImage(imgurl: "selectmode.png"),
+                      Center(
+                        child: Uihelper.CustomImage(imgurl: "selectmode.png"),
+                      ),
                       const SizedBox(height: 48),
-                      Uihelper.CustomButton(
-                        buttonnname: "Online Multiplayer",
-                        callback: () {
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(builder: (_) => Multiplayer()),
-                          );
-                        },
+                      SizedBox(
+                        width: _buttonWidth,
+                        child: Uihelper.CustomButton(
+                          buttonnname: "Online Multiplayer",
+                          callback: () => _go(Multiplayer()),
+                        ),
                       ),
                       const SizedBox(height: 20),
-                      Uihelper.CustomButton1(
-                        buttonnname: "Single Player",
-                        callback: () {
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                                builder: (_) => Gamesettingsingle()),
-                          );
-                        },
+                      SizedBox(
+                        width: _buttonWidth,
+                        child: Uihelper.CustomButton1(
+                          buttonnname: "Single Player",
+                          callback: () => _go(Gamesettingsingle()),
+                        ),
                       ),
+                      const SizedBox(height: 24),
                     ],
                   ),
                 ),
