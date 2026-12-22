@@ -52,7 +52,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyC0YmtxhD499ST41oUj5_xi0BhSdVrbKx8',
-    appId: '1:21624455168:android:15f8d3baddffb4d4ec58e5',
+    appId: '1:21624455168:android:524ce35387315170ec58e5',
     messagingSenderId: '21624455168',
     projectId: 'bingo-game-3e70f',
     storageBucket: 'bingo-game-3e70f.firebasestorage.app',
