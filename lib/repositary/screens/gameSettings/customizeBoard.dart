@@ -137,7 +137,7 @@ class _CustomizeboardState extends State<Customizeboard> {
                           width: 130,
                           child: ElevatedButton(
                             onPressed: () {
-                              Navigator.push(
+                              Navigator.pushReplacement(
                                 context,
                                 MaterialPageRoute(
                                   builder: (context) => Room(
