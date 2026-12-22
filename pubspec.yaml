@@ -20,6 +20,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  fake_cloud_firestore: 4.1.0+1
+  firebase_auth_mocks: 0.15.0
   flutter_lints: ^3.0.0
   flutter_launcher_icons:
 
