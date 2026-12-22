@@ -1,6 +1,8 @@
 🎯 **BingoBlitz – A Flutter Bingo Game**
 
-BingoBlitz is a modern and fun Bingo game developed using Flutter, designed to deliver a colorful, exciting, and smooth gaming experience. Built with Firebase integration, BingoBlitz includes features like multiple Bingo rooms, real-time multiplayer gameplay.
+BingoBlitz is a turn-based Bingo game built with Flutter and Firebase. Play online with friends in a private room, or play a quick game against a bot.
+
+![Home, board setup and game screens](docs/screens.png)
 
 📱 [**Download APK**](https://drive.google.com/file/d/1mzUEhcqENRMaLyP8UW__apnpm4_FtH4Q/view?usp=sharing)
 🐦 [**Twitter**](https://x.com/Nithish37951963)
@@ -13,18 +15,46 @@ BingoBlitz is a modern and fun Bingo game developed using Flutter, designed to d
 VIT University, Vellore
 📧 **[nithish25may2005@gmail.com](mailto:nithish25may2005@gmail.com)**
 
+🎲 **How to Play**
+
+1. Every player has a 5x5 board with the numbers 1 to 25 in a different order.
+2. Players take turns to call a number. It is marked on every board.
+3. Each completed row, column or diagonal earns one letter of B-I-N-G-O.
+4. The first player to complete five lines wins. If one call finishes two boards, the player who called it wins.
+
 🚀 **Features**
 
-🔐 Google Sign-In – Seamless authentication with your Google account.
+🔐 Google Sign-In – Sign in with your Google account.
 
-🎲 Multiple Bingo Rooms – Join or create different rooms for diverse gameplay.
+🕹️ Online Rooms – Open a room, share its 6-character code, and play in real time.
 
-🕹️ Real-Time Multiplayer Gameplay – Play with friends or players worldwide instantly.
+🤖 Single-Player Mode – Take turns against a bot with its own hidden board.
 
-📢 Instant Win Notifications – Get notified the moment someone wins.
+🎨 Your Own Board – Pick an ink colour and shuffle your numbers before each game.
 
-🎨 Colorful & Modern UI – A visually appealing and responsive design.
+⏭️ No Stuck Games – Skip a player who takes longer than 30 seconds. They can come back at any time.
 
-🧠 State Management using Cubit & GetIt – Efficient, scalable, and maintainable architecture.
+🛠️ **Run It Yourself**
 
-🤖 Single-Player Mode with Bot – Play against an AI-powered bot with synced boards.
+You need Flutter 3.47 or later, and an Android device or emulator.
+
+```
+git clone https://github.com/nithish25kumar/bingo-game-app.git
+cd bingo-game-app
+flutter pub get
+flutter run
+```
+
+`android/gradle/wrapper/gradle-wrapper.properties` points to a Gradle file on the developer's Mac. On another computer, change `distributionUrl` to `https\://services.gradle.org/distributions/gradle-9.1.0-bin.zip`.
+
+To use your own Firebase project, run `flutterfire configure`, then turn on Google sign-in and Cloud Firestore in the Firebase console.
+
+Run the tests with `flutter test`. They use a simulated Firebase, so they work offline.
+
+📁 **Project Structure**
+
+- `lib/domain/logic` – game rules
+- `lib/domain/services` – access to Firebase
+- `lib/domain/constants` – colours and theme
+- `lib/repositary/screens` – screens, with shared parts in `widgets`
+- `test` – tests for the rules and the main screens
