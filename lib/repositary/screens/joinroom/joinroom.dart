@@ -12,7 +12,14 @@ class Joinroom extends StatefulWidget {
 class _JoinroomState extends State<Joinroom> {
   final TextEditingController roomIdcontroller = TextEditingController();
 
+  @override
+  void dispose() {
+    roomIdcontroller.dispose();
+    super.dispose();
+  }
+
   void showSnack(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -106,7 +113,7 @@ class _JoinroomState extends State<Joinroom> {
                           width: 180,
                           child: ElevatedButton(
                             onPressed: () async {
-                              final roomCode = roomIdcontroller.text.trim();
+                              final roomCode = roomIdcontroller.text.trim().toUpperCase();
 
                               if (roomCode.isEmpty) {
                                 showSnack("Please enter a room code");
@@ -139,6 +146,10 @@ class _JoinroomState extends State<Joinroom> {
                                   showSnack("Room not found");
                                   return;
                                 }
+                                if (roomDoc.data()?['gameStarted'] == true) {
+                                  showSnack("This game has already started");
+                                  return;
+                                }
 
                                 final selectedColorHex =
                                     roomDoc['selectedColor'] ?? 'FF2196F3';
@@ -169,6 +180,7 @@ class _JoinroomState extends State<Joinroom> {
                                   'joinedAt': FieldValue.serverTimestamp(),
                                 });
 
+                                if (!context.mounted) return;
                                 Navigator.pushReplacement(
                                   context,
                                   MaterialPageRoute(
