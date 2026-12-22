@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:bingo/repositary/screens/widgets/uihelper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-// Adjust this path to wherever your Selectmode file lives.
-import '../selectmode/selectmode.dart';
+import '../../../domain/constants/appcolors.dart';
+import '../../../domain/logic/bingo_rules.dart';
+import '../../../domain/services/app_services.dart';
+import '../widgets/app_page.dart';
+import '../widgets/game_table.dart';
 
 /// Multiplayer Bingo rules
 /// -----------------------
@@ -24,14 +25,12 @@ import '../selectmode/selectmode.dart';
 ///   rooms/{code}/players/{uid}: uid, name, photoUrl, color, joinedAt
 class Game extends StatefulWidget {
   final Color selectedColor;
-  final int selectedTimer;
   final List<int> customBoard;
   final String roomCode;
 
   const Game({
     super.key,
     required this.selectedColor,
-    required this.selectedTimer,
     required this.customBoard,
     required this.roomCode,
   });
@@ -41,7 +40,7 @@ class Game extends StatefulWidget {
 }
 
 class _GameState extends State<Game> {
-  final User? user = FirebaseAuth.instance.currentUser;
+  final user = AppServices.user;
 
   late final DocumentReference<Map<String, dynamic>> _roomRef;
   StreamSubscription? _roomSub;
@@ -53,21 +52,17 @@ class _GameState extends State<Game> {
   String? currentTurnUid;
   String? lastCaller;
   String? winnerId;
+  String _resultText = ''; // kept, as the winner may leave the room first
 
   // Local state
-  late final List<int> numbers;
-  int completedLines = 0;
-  List<bool> bingoStrike = List.filled(5, false);
-  bool showResult = false;
-  bool showexit = false;
+  late final List<int> numbers = widget.customBoard;
+  bool _playing = false; // waiting for our own call to be saved
   bool _claiming = false;
 
   @override
   void initState() {
     super.initState();
-    numbers = widget.customBoard;
-    _roomRef =
-        FirebaseFirestore.instance.collection('rooms').doc(widget.roomCode);
+    _roomRef = AppServices.room(widget.roomCode);
 
     _addCurrentPlayerToRoom();
     _listenToRoom();
@@ -112,8 +107,6 @@ class _GameState extends State<Game> {
     return match.isEmpty ? 'Player' : (match.first['name'] ?? 'Player');
   }
 
-  bool _isMarked(int index) => calledNumbers.contains(numbers[index]);
-
   // ------------------------------------------------------------ Firebase
 
   /// Merges, so the join time set in the lobby (the turn order) is kept.
@@ -124,7 +117,7 @@ class _GameState extends State<Game> {
       'uid': user!.uid,
       'name': user!.displayName ?? 'Guest',
       'photoUrl': user!.photoURL ?? '',
-      'color': widget.selectedColor.value,
+      'color': widget.selectedColor.toARGB32(),
     }, SetOptions(merge: true));
   }
 
@@ -132,9 +125,8 @@ class _GameState extends State<Game> {
     _playersSub = _roomRef.collection('players').snapshots().listen((snapshot) {
       if (!mounted) return;
 
-      final players = snapshot.docs
-          .map((d) => {...d.data(), 'uid': d.id})
-          .toList();
+      final players =
+          snapshot.docs.map((d) => {...d.data(), 'uid': d.id}).toList();
       players.sort((a, b) {
         final ta = a['joinedAt'] as Timestamp?;
         final tb = b['joinedAt'] as Timestamp?;
@@ -157,6 +149,7 @@ class _GameState extends State<Game> {
       final data = doc.data() ?? {};
 
       final newWinner = data['winner'] as String?;
+      var justEnded = false;
 
       setState(() {
         calledNumbers = ((data['calledNumbers'] ?? []) as List)
@@ -165,48 +158,28 @@ class _GameState extends State<Game> {
         currentTurnUid = data['currentTurn'] as String?;
         lastCaller = data['lastCaller'] as String?;
 
-        if (newWinner != null && winnerId == null) showResult = true;
+        justEnded = newWinner != null && winnerId == null;
         winnerId = newWinner;
-
-        _updateLines();
       });
 
-      _maybeClaimWin();
+      if (justEnded) {
+        setState(() => _resultText =
+            winnerId == user?.uid ? 'You win!' : '${_nameOf(winnerId)} wins');
+        _announceResult();
+      } else {
+        _maybeClaimWin();
+      }
     });
   }
 
   // ---------------------------------------------------------- Game logic
 
-  void _updateLines() {
-    final cells = List.generate(25, _isMarked);
-    int lineCount = 0;
-
-    // rows
-    for (int i = 0; i < 5; i++) {
-      if (cells.sublist(i * 5, (i + 1) * 5).every((v) => v)) lineCount++;
-    }
-    // columns
-    for (int i = 0; i < 5; i++) {
-      bool all = true;
-      for (int j = 0; j < 5; j++) {
-        if (!cells[i + j * 5]) {
-          all = false;
-          break;
-        }
-      }
-      if (all) lineCount++;
-    }
-    // diagonals
-    if ([0, 6, 12, 18, 24].every((i) => cells[i])) lineCount++;
-    if ([4, 8, 12, 16, 20].every((i) => cells[i])) lineCount++;
-
-    completedLines = lineCount.clamp(0, 5);
-    bingoStrike = List.generate(5, (i) => i < completedLines);
-  }
-
   /// Claim the win once this board has 5 lines and nobody has won yet.
   Future<void> _maybeClaimWin() async {
-    if (user == null || completedLines < 5 || winnerId != null || _claiming) {
+    if (user == null ||
+        winnerId != null ||
+        _claiming ||
+        BingoRules.score(numbers, calledNumbers) < BingoRules.linesToWin) {
       return;
     }
     _claiming = true;
@@ -218,7 +191,7 @@ class _GameState extends State<Game> {
     if (!mounted) return;
 
     try {
-      await FirebaseFirestore.instance.runTransaction((tx) async {
+      await AppServices.firestore.runTransaction((tx) async {
         final snap = await tx.get(_roomRef);
         if (snap.data()?['winner'] == null) {
           tx.update(_roomRef, {'winner': user!.uid});
@@ -229,23 +202,23 @@ class _GameState extends State<Game> {
     }
   }
 
-  Future<void> _onCellTap(int index) async {
+  Future<void> _onTapNumber(int number) async {
     if (user == null || winnerId != null) return;
 
     if (_effectiveTurnUid != user!.uid) {
-      _showMessage("Wait for your turn");
+      showMessage(context, 'Wait for your turn');
       return;
     }
 
-    final number = numbers[index];
-    if (calledNumbers.contains(number)) return;
+    if (_playing || calledNumbers.contains(number)) return;
+    _playing = true;
 
     final uid = user!.uid;
     final uids = _playerUids;
     final next = _nextUidAfter(uid);
 
     try {
-      await FirebaseFirestore.instance.runTransaction((tx) async {
+      await AppServices.firestore.runTransaction((tx) async {
         final snap = await tx.get(_roomRef);
         final data = snap.data() ?? {};
 
@@ -265,469 +238,122 @@ class _GameState extends State<Game> {
         });
       });
     } catch (_) {
-      _showMessage("Couldn't play that move. Try again.");
-    }
-  }
-
-  /// Leave the room (hand over the turn if needed) and go to mode select.
-  Future<void> _leaveGame() async {
-    final uid = user?.uid;
-    final wasMyTurn = uid != null && _effectiveTurnUid == uid;
-    final next = uid != null ? _nextUidAfter(uid) : null;
-    final othersRemain = joinedPlayers.length > 1;
-
-    await _roomSub?.cancel();
-    await _playersSub?.cancel();
-
-    try {
-      if (uid != null) {
-        if (wasMyTurn && othersRemain) {
-          await _roomRef.update({'currentTurn': next});
-        }
-        await _roomRef.collection('players').doc(uid).delete();
+      if (mounted) {
+        showMessage(context, "Couldn't play that move. Try again.");
       }
-    } catch (_) {
-      // Leaving should never be blocked by a network error.
+    } finally {
+      _playing = false;
     }
-
-    if (!mounted) return;
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const Selectmode()),
-          (route) => false,
-    );
   }
 
-  void _showMessage(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text),
-          duration: const Duration(seconds: 1),
-        ),
-      );
+  /// Goes back to the menu, handing over the turn if needed.
+  void _leaveGame() {
+    final uid = user?.uid;
+    if (uid != null) {
+      final batch = AppServices.firestore.batch();
+      if (_effectiveTurnUid == uid && joinedPlayers.length > 1) {
+        batch.update(_roomRef, {'currentTurn': _nextUidAfter(uid)});
+      }
+      batch.delete(_roomRef.collection('players').doc(uid));
+      // Not awaited: offline, this only completes once back online.
+      batch.commit().catchError((Object e) {
+        debugPrint('Could not leave the room: $e');
+      });
+    }
+    Navigator.popUntil(context, (route) => route.isFirst);
+  }
+
+  Future<void> _announceResult() async {
+    // Close a "leave game?" question that is still open.
+    Navigator.popUntil(context, (route) => route is PageRoute);
+    final choice = await showResult(context, headline: _resultText);
+    if (mounted && choice == ResultChoice.menu) _leaveGame();
+  }
+
+  Future<void> _onExit() async {
+    if (winnerId != null ||
+        await confirmLeave(context, 'The others will carry on without you.')) {
+      if (mounted) _leaveGame();
+    }
   }
 
   // ------------------------------------------------------------------ UI
 
   @override
   Widget build(BuildContext context) {
-    const double sideWidth = 64;
-
-    return Scaffold(
-      backgroundColor: const Color(0xFF171717),
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: const Color(0xFF171717),
-        elevation: 0,
-        toolbarHeight: 72,
-        centerTitle: true,
-        leadingWidth: sideWidth,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 16),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: CircleAvatar(
-              radius: 20,
-              backgroundColor: Colors.grey.shade800,
-              backgroundImage: Uihelper.avatarImage(user?.photoURL),
-            ),
-          ),
-        ),
-        title: Uihelper.bingo(
-          imgurl: "bingo.png",
-          height: 40,
-          width: 120,
-        ),
-        // Same width as leadingWidth so the logo is truly centered.
-        actions: [
-          SizedBox(
-            width: sideWidth,
-            child: IconButton(
-              onPressed: () => setState(() => showexit = true),
-              icon: const Icon(Icons.settings, color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildTurnBanner(),
-                const SizedBox(height: 20),
-                _buildPlayersList(),
-                const SizedBox(height: 24),
-                _buildBoard(),
-              ],
-            ),
-          ),
-          if (showexit) _exitDialog(),
-          if (showResult) _resultDialog(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTurnBanner() {
     final turnUid = _effectiveTurnUid;
-    final myTurn = turnUid != null && turnUid == user?.uid;
-    final gameOver = winnerId != null;
 
-    String text;
-    Color color;
-    if (gameOver) {
-      text = "Game over";
-      color = Colors.grey.shade700;
-    } else if (myTurn) {
-      text = "Your turn - tap a number";
-      color = Colors.green.shade700;
+    final String status;
+    if (winnerId != null) {
+      status = _resultText;
+    } else if (turnUid == null) {
+      status = 'Joining the game';
+    } else if (turnUid == user?.uid) {
+      status = 'Your turn';
     } else {
-      text = "Waiting for ${_nameOf(turnUid)}...";
-      color = Colors.orange.shade800;
+      status = "${_nameOf(turnUid)}'s turn";
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        if (calledNumbers.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Text(
-            "Last number: ${calledNumbers.last}",
-            style: const TextStyle(color: Colors.white70, fontSize: 15),
-          ),
-        ],
-      ],
+    return GameTable(
+      color: widget.selectedColor,
+      numbers: numbers,
+      called: calledNumbers.toSet(),
+      lastCalled: calledNumbers.isEmpty ? null : calledNumbers.last,
+      status: status,
+      detail: calledNumbers.isEmpty
+          ? 'Call any number when it is your turn'
+          : '${_nameOf(lastCaller)} called ${calledNumbers.last}',
+      onTapNumber: _onTapNumber,
+      onExit: _onExit,
+      rivals: _buildPlayers(turnUid),
     );
   }
 
-  Widget _buildPlayersList() {
-    final turnUid = _effectiveTurnUid;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildPlayerRow(
-          user?.displayName ?? 'You',
-          user?.photoURL ?? '',
-          isTurn: turnUid != null && turnUid == user?.uid,
-        ),
-        ...joinedPlayers.where((p) => p['uid'] != user?.uid).map(
-              (p) => Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: _buildPlayerRow(
-              p['name'] ?? 'Player',
-              p['photoUrl'] ?? '',
-              isTurn: turnUid != null && turnUid == p['uid'],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBoard() {
-    final myTurn = _effectiveTurnUid == user?.uid;
-    final active = myTurn || winnerId != null;
-
-    return Opacity(
-      opacity: active ? 1 : 0.6,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: const Color(0xff373c6d),
-          borderRadius: BorderRadius.circular(40),
-          border: Border.all(color: Colors.white, width: 2),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+  Widget _buildPlayers(String? turnUid) {
+    return PaperPanel(
+      padding: const EdgeInsets.all(14),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 12,
+        children: [
+          for (final player in joinedPlayers)
             Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(5, (index) {
-                return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 6),
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.red, width: 2),
-                    borderRadius: BorderRadius.circular(50),
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Text(
-                        "BINGO"[index],
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                        ),
-                      ),
-                      if (bingoStrike[index])
-                        CustomPaint(
-                          size: const Size(40, 40),
-                          painter: CrossStrikePainter(),
-                        ),
-                    ],
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: 24),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 5,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              children: List.generate(numbers.length, (index) {
-                return GestureDetector(
-                  onTap: () => _onCellTap(index),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: _isMarked(index)
-                          ? Colors.green
-                          : widget.selectedColor,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      '${numbers[index]}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPlayerRow(String name, String? photoUrl,
-      {required bool isTurn}) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: isTurn ? Colors.greenAccent : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: CircleAvatar(
-            radius: 15,
-            backgroundImage: Uihelper.avatarImage(photoUrl),
-          ),
-        ),
-        const SizedBox(width: 15),
-        Text(
-          name,
-          style: TextStyle(
-            color: isTurn ? Colors.white : Colors.white70,
-            fontWeight: isTurn ? FontWeight.bold : FontWeight.normal,
-          ),
-        ),
-        if (isTurn) ...[
-          const SizedBox(width: 10),
-          const Icon(Icons.circle, size: 10, color: Colors.greenAccent),
-        ],
-      ],
-    );
-  }
-
-  Widget _exitDialog() {
-    return Positioned.fill(
-      child: Container(
-        color: Colors.black.withOpacity(0.6),
-        child: Center(
-          child: Container(
-            height: 190,
-            width: 250,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade900,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.white70),
-            ),
-            child: Column(
-              children: [
-                const SizedBox(height: 10),
-                Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black26,
-                        blurRadius: 4,
-                        offset: Offset(0, 2),
-                      )
-                    ],
-                  ),
-                  child: const Text(
-                    "Exit Game",
-                    style: TextStyle(
-                      color: Colors.black,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  "Do you want to exit the game?",
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w300,
-                  ),
-                ),
-                const SizedBox(height: 30),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      height: 40,
-                      width: 100,
-                      child: ElevatedButton(
-                        onPressed: () => setState(() => showexit = false),
-                        style: ElevatedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(0)),
-                          backgroundColor: Colors.redAccent,
-                          foregroundColor: Colors.white,
-                        ),
-                        child: const Text("Cancel"),
-                      ),
-                    ),
-                    const SizedBox(width: 20),
-                    SizedBox(
-                      height: 40,
-                      width: 100,
-                      child: ElevatedButton(
-                        onPressed: _leaveGame,
-                        style: ElevatedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(0)),
-                          backgroundColor: Colors.blue,
-                          foregroundColor: Colors.white,
-                        ),
-                        child: const Text("Exit"),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _resultDialog() {
-    final iWon = winnerId == user?.uid;
-
-    return Positioned.fill(
-      child: Container(
-        color: Colors.black.withOpacity(0.3),
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            margin: const EdgeInsets.symmetric(horizontal: 20),
-            decoration: BoxDecoration(
-              color: Colors.grey.shade900,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white24),
-            ),
-            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  iWon ? "YOU WIN" : "${_nameOf(winnerId).toUpperCase()} WINS",
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      width: 2.5,
+                      color: player['uid'] == turnUid && winnerId == null
+                          ? widget.selectedColor
+                          : Colors.transparent,
+                    ),
+                  ),
+                  child: PlayerAvatar(
+                    name: player['name'] ?? 'Player',
+                    photoUrl: player['photoUrl'],
+                    radius: 16,
                   ),
                 ),
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ElevatedButton(
-                      onPressed: () => setState(() => showResult = false),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.black,
-                      ),
-                      child: const Text("Close"),
-                    ),
-                    const SizedBox(width: 12),
-                    ElevatedButton(
-                      onPressed: _leaveGame,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text("Main Menu"),
-                    ),
-                  ],
+                const SizedBox(width: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 110),
+                  child: Text(
+                    _nameOf(player['uid']),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium!
+                        .copyWith(color: AppColors.ink),
+                  ),
                 ),
               ],
             ),
-          ),
-        ),
+        ],
       ),
     );
   }
-}
-
-class CrossStrikePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 2;
-
-    canvas.drawLine(const Offset(0, 0), Offset(size.width, size.height), paint);
-    canvas.drawLine(Offset(0, size.height), Offset(size.width, 0), paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
