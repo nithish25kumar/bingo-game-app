@@ -1,106 +1,70 @@
-import 'package:bingo/repositary/screens/singleplayergame/gamesettingsingle.dart';
-import 'package:bingo/repositary/screens/userprofile/userprofile.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../../domain/constants/appcolors.dart';
+import '../../../domain/services/app_services.dart';
 import '../multiplayer/multiplayer.dart';
-import '../widgets/uihelper.dart';
+import '../singleplayergame/gamesettingsingle.dart';
+import '../userprofile/userprofile.dart';
+import '../widgets/app_page.dart';
+import '../widgets/bingo_ball.dart';
+import '../widgets/ticket.dart';
 
-class Selectmode extends StatefulWidget {
+class Selectmode extends StatelessWidget {
   const Selectmode({super.key});
 
   @override
-  State<Selectmode> createState() => _SelectmodeState();
-}
-
-class _SelectmodeState extends State<Selectmode> {
-  final User? user = FirebaseAuth.instance.currentUser;
-
-  // Both buttons share this width so they line up exactly.
-  static const double _buttonWidth = 300;
-  // Leading and trailing AppBar areas share this width so the logo is centered.
-  static const double _sideWidth = 64;
-
-  void _go(Widget page) {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => page),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF171717),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF171717),
-        elevation: 0,
-        toolbarHeight: 72,
-        centerTitle: true,
-        automaticallyImplyLeading: false,
-        leadingWidth: _sideWidth,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 16),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: GestureDetector(
-              onTap: () => _go(Userprofile()),
-              child: CircleAvatar(
-                radius: 20,
-                backgroundColor: Colors.grey.shade800,
-                backgroundImage: Uihelper.avatarImage(user?.photoURL),
-              ),
-            ),
+    final user = AppServices.user;
+    final name = user?.displayName ?? 'Guest';
+    final text = Theme.of(context).textTheme;
+
+    void open(Widget page) =>
+        Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+    return AppPage(
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: IconButton(
+            tooltip: 'Your profile',
+            onPressed: () => open(const Userprofile()),
+            icon: PlayerAvatar(name: name, photoUrl: user?.photoURL),
           ),
         ),
-        title: Uihelper.bingo(
-          imgurl: "bingo.png",
-          height: 40,
-          width: 120,
+      ],
+      children: [
+        const Align(
+            alignment: Alignment.centerLeft,
+            child: BingoWordmark(animate: true)),
+        const SizedBox(height: 28),
+        Text('Ready to play, ${name.split(' ').first}?',
+            style: text.displaySmall),
+        const SizedBox(height: 24),
+        Ticket(
+          title: 'Play with friends',
+          subtitle: 'Open a room or join one with a code',
+          color: AppColors.balls[0],
+          icon: Icons.groups_rounded,
+          onTap: () => open(const Multiplayer()),
         ),
-        // Same width as the leading area, so the logo is truly centered.
-        actions: const [SizedBox(width: _sideWidth)],
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Center(
-                        child: Uihelper.CustomImage(imgurl: "selectmode.png"),
-                      ),
-                      const SizedBox(height: 48),
-                      SizedBox(
-                        width: _buttonWidth,
-                        child: Uihelper.CustomButton(
-                          buttonnname: "Online Multiplayer",
-                          callback: () => _go(Multiplayer()),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: _buttonWidth,
-                        child: Uihelper.CustomButton1(
-                          buttonnname: "Single Player",
-                          callback: () => _go(Gamesettingsingle()),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+        const SizedBox(height: 14),
+        Ticket(
+          title: 'Play the bot',
+          subtitle: 'A quick game on your own',
+          color: AppColors.balls[1],
+          icon: Icons.smart_toy_rounded,
+          onTap: () => open(const Gamesettingsingle()),
         ),
-      ),
+        const SizedBox(height: 28),
+        Text('How it works', style: text.titleMedium),
+        const SizedBox(height: 4),
+        Text(
+          'Players take turns to call a number, and it is marked on every '
+          'board. Rows, columns and diagonals all count. Finish five lines '
+          'first to win.',
+          style: text.bodyMedium,
+        ),
+      ],
     );
   }
 }
