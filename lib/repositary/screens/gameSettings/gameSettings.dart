@@ -57,6 +57,13 @@ class _GamesettingsState extends State<Gamesettings> {
         'isHost': _isHost,
         'joinedAt': FieldValue.serverTimestamp(),
       });
+      // Lets account deletion find every room that holds this player.
+      batch.set(
+          AppServices.userDoc(user.uid),
+          {
+            'rooms': FieldValue.arrayUnion([code])
+          },
+          SetOptions(merge: true));
       await batch.commit();
 
       if (!mounted) return;

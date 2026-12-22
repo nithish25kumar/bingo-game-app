@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -21,6 +22,7 @@ class _UserprofileState extends State<Userprofile> {
   final _user = AppServices.user;
   String? _country;
   bool _signingOut = false;
+  bool _deleting = false;
 
   @override
   void initState() {
@@ -73,6 +75,71 @@ class _UserprofileState extends State<Userprofile> {
     }
   }
 
+  Future<void> _deleteAccount() async {
+    if (!await _confirmDelete() || !mounted) return;
+    setState(() => _deleting = true);
+    try {
+      final google = GoogleSignIn();
+      final account = await google.signIn();
+      if (account == null) return; // closed the account picker
+      final tokens = await account.authentication;
+      await _user!.reauthenticateWithCredential(GoogleAuthProvider.credential(
+        accessToken: tokens.accessToken,
+        idToken: tokens.idToken,
+      ));
+      await AppServices.deleteAccount();
+      try {
+        await google.disconnect();
+      } catch (e) {
+        debugPrint('Could not disconnect from Google: $e');
+      }
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const Siginpage()),
+        (route) => false,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        showMessage(
+            context,
+            e.code == 'user-mismatch'
+                ? 'Choose the Google account you play with'
+                : "Couldn't delete your account. Try again.");
+      }
+    } catch (e) {
+      debugPrint('Could not delete the account: $e');
+      if (mounted) {
+        showMessage(context, "Couldn't delete your account. Try again.");
+      }
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
+  Future<bool> _confirmDelete() async {
+    final delete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.paper,
+        title: const Text('Delete your account?'),
+        content: const Text(
+            'This deletes your profile and removes you from every room. '
+            'It cannot be undone. Google asks you to sign in once more first.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Keep account')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: TextButton.styleFrom(foregroundColor: AppColors.error),
+              child: const Text('Delete account')),
+        ],
+      ),
+    );
+    return delete ?? false;
+  }
+
   void _copyId() {
     Clipboard.setData(ClipboardData(text: _user!.uid));
     showMessage(context, 'Player ID copied');
@@ -86,7 +153,9 @@ class _UserprofileState extends State<Userprofile> {
     return AppPage(
       title: 'Your profile',
       footer: PrimaryButton(
-          label: 'Sign out', busy: _signingOut, onPressed: _signOut),
+          label: 'Sign out',
+          busy: _signingOut,
+          onPressed: _deleting ? null : _signOut),
       children: [
         const SizedBox(height: 8),
         PaperPanel(
@@ -149,6 +218,14 @@ class _UserprofileState extends State<Userprofile> {
             ],
           ),
         ),
+        if (_user != null) ...[
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: _deleting || _signingOut ? null : _deleteAccount,
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: Text(_deleting ? 'Deleting account' : 'Delete account'),
+          ),
+        ],
       ],
     );
   }

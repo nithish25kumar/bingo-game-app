@@ -113,6 +113,36 @@ void main() {
     });
   });
 
+  group('deleting the account', () {
+    testWidgets('asks first, and keeping the account changes nothing',
+        (tester) async {
+      await db.doc('users/me').set({'uid': 'me'});
+      await open(tester, const Userprofile());
+      await tester.ensureVisible(find.text('Delete account'));
+      await tester.tap(find.text('Delete account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keep account'));
+      await tester.pumpAndSettle();
+      expect((await db.doc('users/me').get()).exists, isTrue);
+    });
+
+    test('removes the profile and the player from every room', () async {
+      await db.doc('users/me').set({
+        'uid': 'me',
+        'rooms': ['ABC234', 'XYZ789'],
+      });
+      for (final path in ['ABC234/players/me', 'XYZ789/players/me']) {
+        await db.doc('rooms/$path').set({'name': 'Asha'});
+      }
+      await addPlayer('ravi', 'Ravi', 1);
+      await AppServices.deleteAccount();
+      expect((await db.doc('users/me').get()).exists, isFalse);
+      expect((await db.doc('rooms/ABC234/players/me').get()).exists, isFalse);
+      expect((await db.doc('rooms/XYZ789/players/me').get()).exists, isFalse);
+      expect((await db.doc('rooms/ABC234/players/ravi').get()).exists, isTrue);
+    });
+  });
+
   group('single player', () {
     testWidgets('the bot answers, and the game can be played to the end',
         (tester) async {
