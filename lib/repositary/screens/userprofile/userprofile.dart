@@ -1,9 +1,12 @@
-import 'package:bingo/repositary/screens/selectmode/selectmode.dart';
-import 'package:bingo/repositary/screens/splashpage/siginPage.dart';
-import 'package:bingo/repositary/screens/widgets/uihelper.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+
+import '../../../domain/constants/appcolors.dart';
+import '../../../domain/services/app_services.dart';
+import '../splashpage/siginPage.dart';
+import '../widgets/app_page.dart';
 
 class Userprofile extends StatefulWidget {
   const Userprofile({super.key});
@@ -13,167 +16,140 @@ class Userprofile extends StatefulWidget {
 }
 
 class _UserprofileState extends State<Userprofile> {
-  User? user = FirebaseAuth.instance.currentUser;
-  String selectedCountry = 'India';
-  List<String> countries = ['UAE', 'India', 'USA', 'Germany', 'Japan'];
+  static const _countries = ['Germany', 'India', 'Japan', 'UAE', 'USA'];
+
+  final _user = AppServices.user;
+  String? _country;
+  bool _signingOut = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCountry();
+  }
+
+  Future<void> _loadCountry() async {
+    if (_user == null) return;
+    try {
+      final doc = await AppServices.userDoc(_user.uid).get();
+      final saved = doc.data()?['country'];
+      if (mounted && _country == null && _countries.contains(saved)) {
+        setState(() => _country = saved);
+      }
+    } catch (e) {
+      debugPrint('Could not load the country: $e');
+    }
+  }
+
+  Future<void> _saveCountry(String? country) async {
+    if (_user == null || country == null) return;
+    final previous = _country;
+    setState(() => _country = country);
+    try {
+      await AppServices.userDoc(_user.uid)
+          .set({'country': country}, SetOptions(merge: true));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _country = previous);
+      showMessage(context, "Couldn't save your country. Try again.");
+    }
+  }
+
+  Future<void> _signOut() async {
+    setState(() => _signingOut = true);
+    try {
+      await GoogleSignIn().signOut();
+      await AppServices.auth.signOut();
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const Siginpage()),
+        (route) => false,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _signingOut = false);
+      showMessage(context, "Couldn't sign you out. Try again.");
+    }
+  }
+
+  void _copyId() {
+    Clipboard.setData(ClipboardData(text: _user!.uid));
+    showMessage(context, 'Player ID copied');
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Color(0xFF171717),
-      appBar: AppBar(
-        backgroundColor: Color(0xFF171717),
-        actions: [
-          IconButton(
-              onPressed: () {
-                Navigator.pushReplacement(
-                    context, MaterialPageRoute(builder: (_) => Selectmode()));
-              },
-              icon: Icon(
-                Icons.close,
-                size: 30,
-                color: Colors.white,
-              ))
-        ],
-      ),
-      body: Center(
-        child: Column(
-          children: [
-            SizedBox(
-              height: 20,
-            ),
-            Container(
-              padding: EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                  color: Colors.white, // Border color
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.redAccent, width: 5)),
-              child: CircleAvatar(
-                  radius: 80,
-                  backgroundImage: user?.photoURL != Null
-                      ? NetworkImage(user!.photoURL!)
-                      : AssetImage("assets/images/default_avatar.png")),
-            ),
-            SizedBox(
-              height: 40,
-            ),
-            Text(
-              user?.displayName != Null ? user!.displayName! : "Guest",
-              style: TextStyle(
-                fontWeight: FontWeight.w500,
-                fontSize: 20,
-                color: Colors.white,
-              ),
-            ),
-            SizedBox(
-              height: 10,
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 5, left: 30, right: 30),
-              child: Container(
-                height: 35,
-                width: 150,
-                decoration: BoxDecoration(
-                    color: Color(0xFF171717),
-                    border: Border.all(color: Colors.white),
-                    borderRadius: BorderRadius.circular(10)),
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 5),
-                  child: Row(
-                    children: [
-                      Text(
-                        "1013842398",
-                        style: TextStyle(color: Colors.white),
-                      ),
-                      SizedBox(
-                        width: 10,
-                      ),
-                      IconButton(
-                          onPressed: () {},
-                          icon: Icon(
-                            Icons.copy_all_rounded,
-                            color: Colors.white,
-                            size: 15,
-                          ))
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(
-              height: 50,
-            ),
-            Padding(
-              padding: const EdgeInsets.only(right: 180),
-              child: Text(
-                "Country",
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w500),
-              ),
-            ),
-            SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: Container(
-                height: 50,
-                width: 250,
-                padding: EdgeInsets.only(left: 20),
-                decoration: BoxDecoration(
-                  color: Color(0xFF2C2C2C),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: selectedCountry,
-                    dropdownColor: Color(0xFF2C2C2C),
-                    iconEnabledColor: Colors.white54,
-                    isExpanded: true,
-                    style: TextStyle(color: Colors.white, fontSize: 16),
-                    items: countries.map((String country) {
-                      return DropdownMenuItem<String>(
-                        value: country,
-                        child: Text(country),
-                      );
-                    }).toList(),
-                    onChanged: (String? newValue) {
-                      setState(() {
-                        selectedCountry = newValue!;
-                      });
-                    },
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(
-              height: 50,
-            ),
-            ElevatedButton(
-                onPressed: () async {
-                  try {
-                    await FirebaseAuth.instance.signOut();
+    final text = Theme.of(context).textTheme;
+    final name = _user?.displayName ?? 'Guest';
 
-                    await GoogleSignIn().signOut();
-
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (_) => Siginpage()),
-                    );
-                  } catch (e) {
-                    Uihelper.showSnackBar(
-                        context, "Logout failed ${e.toString()}");
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(0)),
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black),
-                child: Text("Logout "))
-          ],
+    return AppPage(
+      title: 'Your profile',
+      footer: PrimaryButton(
+          label: 'Sign out', busy: _signingOut, onPressed: _signOut),
+      children: [
+        const SizedBox(height: 8),
+        PaperPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  PlayerAvatar(
+                      name: name, photoUrl: _user?.photoURL, radius: 36),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, style: text.headlineSmall),
+                        if (_user?.email != null)
+                          Text(_user!.email!,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodyMedium!
+                                  .copyWith(color: AppColors.inkSoft)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 40, color: AppColors.rule),
+              Text('Country', style: text.titleMedium),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                key: ValueKey(_country),
+                initialValue: _country,
+                isExpanded: true,
+                style: text.bodyLarge,
+                hint: const Text('Choose country'),
+                items: [
+                  for (final country in _countries)
+                    DropdownMenuItem(value: country, child: Text(country)),
+                ],
+                onChanged: _saveCountry,
+              ),
+              if (_user != null) ...[
+                const SizedBox(height: 20),
+                Text('Player ID', style: text.titleMedium),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(_user.uid,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyMedium),
+                    ),
+                    IconButton(
+                      tooltip: 'Copy player ID',
+                      onPressed: _copyId,
+                      icon: const Icon(Icons.copy_rounded, size: 20),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

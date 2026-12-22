@@ -1,11 +1,12 @@
 import 'dart:async';
 
-import 'package:bingo/repositary/screens/splashpage/siginPage.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../selectmode/selectmode.dart' show Selectmode;
-import '../widgets/uihelper.dart' show Uihelper;
+import '../../../domain/constants/appcolors.dart';
+import '../../../domain/services/app_services.dart';
+import '../selectmode/selectmode.dart';
+import '../widgets/bingo_ball.dart';
+import 'siginPage.dart';
 
 class Splashscreen extends StatefulWidget {
   const Splashscreen({super.key});
@@ -15,35 +16,34 @@ class Splashscreen extends StatefulWidget {
 }
 
 class _SplashscreenState extends State<Splashscreen> {
+  Timer? _timer;
+
   @override
   void initState() {
     super.initState();
-    Timer(Duration(seconds: 3), () {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => Siginpage()),
-      );
-    });
+    _timer = Timer(const Duration(milliseconds: 1800), _openFirstPage);
   }
 
-  void checkUserStatus() {
-    User? currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser != null) {
-      Navigator.pushReplacement(
-          context, MaterialPageRoute(builder: (_) => Selectmode()));
-    } else {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => Siginpage()),
-      );
-    }
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _openFirstPage() {
+    final signedIn = AppServices.user != null;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+          builder: (_) => signedIn ? const Selectmode() : const Siginpage()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Color(0xFF171717),
-      body: Center(child: Uihelper.CustomImage2(imgurl: "splash.png")),
+    return const Scaffold(
+      backgroundColor: AppColors.marigold,
+      body: Center(child: BingoWordmark(ballSize: 58, animate: true)),
     );
   }
 }

@@ -1,9 +1,14 @@
-import 'package:bingo/repositary/screens/selectmode/selectmode.dart';
-import 'package:bingo/repositary/screens/widgets/uihelper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+
+import '../../../domain/constants/appcolors.dart';
+import '../../../domain/services/app_services.dart';
+import '../selectmode/selectmode.dart';
+import '../widgets/app_page.dart';
+import '../widgets/bingo_ball.dart';
+import '../widgets/bingo_card.dart';
 
 class Siginpage extends StatefulWidget {
   const Siginpage({super.key});
@@ -12,135 +17,112 @@ class Siginpage extends StatefulWidget {
   State<Siginpage> createState() => _SiginpageState();
 }
 
-class _SiginpageState extends State<Siginpage>
-    with SingleTickerProviderStateMixin {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+class _SiginpageState extends State<Siginpage> {
+  bool _busy = false;
 
-  @override
-  Future<void> signInWithGoogle() async {
+  Future<void> _signInWithGoogle() async {
+    setState(() => _busy = true);
     try {
-      final currentUser = FirebaseAuth.instance.currentUser;
-      if (currentUser != null) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => Selectmode()),
-        );
-        return;
-      }
+      final googleUser = await GoogleSignIn().signIn();
+      if (googleUser == null) return; // the player closed the account picker
 
-      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
-
-      if (googleUser == null) {
-        Uihelper.showSnackBar(context, "Sign in aborted");
-        return;
-      }
-
-      final GoogleSignInAuthentication googleAuth =
-          await googleUser.authentication;
-
-      final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
+      final googleAuth = await googleUser.authentication;
+      final result = await AppServices.auth.signInWithCredential(
+        GoogleAuthProvider.credential(
+          accessToken: googleAuth.accessToken,
+          idToken: googleAuth.idToken,
+        ),
       );
 
-      final UserCredential userCredential =
-          await _auth.signInWithCredential(credential);
+      final user = result.user;
+      if (user == null) return;
+      await _createProfileIfNew(user);
 
-      final User? user = userCredential.user;
-
-      if (user != null) {
-        final userDoc = _firestore.collection("users").doc(user.uid);
-        final docSnapshot = await userDoc.get();
-
-        if (!docSnapshot.exists) {
-          await userDoc.set({
-            "uid": user.uid,
-            "name": user.displayName ?? "",
-            "email": user.email ?? "",
-            "photo": user.photoURL ?? "",
-            "createdAt": FieldValue.serverTimestamp(),
-          });
-        }
-
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => Selectmode()),
-        );
-      }
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const Selectmode()),
+      );
     } catch (e) {
-      Uihelper.showSnackBar(context, "Error: ${e.toString()}");
+      debugPrint('Sign-in failed: $e');
+      if (mounted) {
+        showMessage(context,
+            "Couldn't sign you in. Check your connection and try again.");
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _createProfileIfNew(User user) async {
+    final doc = AppServices.userDoc(user.uid);
+    if ((await doc.get()).exists) return;
+    await doc.set({
+      'uid': user.uid,
+      'name': user.displayName ?? '',
+      'email': user.email ?? '',
+      'photo': user.photoURL ?? '',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Color(0xFF171717),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Uihelper.bingo(imgurl: "bingo.png"),
-              const SizedBox(height: 30),
-              const Text(
-                "Welcome to Bingo!",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                "Sign in to continue playing 🎮",
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 16,
-                ),
-              ),
-              const SizedBox(height: 40),
-              SizedBox(
-                height: 60,
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: signInWithGoogle,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
-                    elevation: 6,
-                    shadowColor: Colors.black45,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Image.asset(
-                        "assets/images/google.webp",
-                        height: 24,
-                      ),
-                      const SizedBox(width: 12),
-                      const Text(
-                        "Continue with Google",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
+    final text = Theme.of(context).textTheme;
+    return AppPage(
+      footer: FilledButton(
+        onPressed: _busy ? null : _signInWithGoogle,
+        style: FilledButton.styleFrom(
+          disabledBackgroundColor: AppColors.ink.withValues(alpha: 0.55),
+          disabledForegroundColor: AppColors.paper,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                  color: AppColors.paper, shape: BoxShape.circle),
+              child: _busy
+                  ? const CircularProgressIndicator(strokeWidth: 2)
+                  : Image.asset('assets/images/google.webp'),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+                child: Text(_busy ? 'Signing in' : 'Continue with Google')),
+          ],
         ),
       ),
+      children: [
+        const Center(child: BingoWordmark()),
+        const SizedBox(height: 28),
+        // A finished sheet: the middle row and one diagonal are complete.
+        const ExcludeSemantics(
+          child: IgnorePointer(
+            child: BingoCard(
+              color: Color(0xFF6D1FF0),
+              numbers: [
+                7, 19, 3, 22, 14, //
+                25, 11, 8, 1, 17,
+                4, 16, 12, 23, 9,
+                20, 2, 18, 5, 13,
+                10, 24, 6, 15, 21,
+              ],
+              called: {4, 16, 12, 23, 9, 7, 11, 5, 21, 22, 24, 17},
+            ),
+          ),
+        ),
+        const SizedBox(height: 28),
+        Text('Five lines wins', style: text.displaySmall),
+        const SizedBox(height: 8),
+        Text(
+          'Take turns calling numbers. Every line you finish earns a letter, '
+          'and the first to spell BINGO wins.',
+          style: text.bodyLarge,
+        ),
+      ],
     );
   }
 }

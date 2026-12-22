@@ -1,217 +1,97 @@
-import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import '../multiplayer/multiplayer.dart';
-import 'customizeBoard.dart';
 
+import '../../../domain/logic/bingo_rules.dart';
+import '../../../domain/services/app_services.dart';
+import '../room/room.dart';
+import '../widgets/app_page.dart';
+import '../widgets/board_setup.dart';
+
+/// Board setup for an online game. Opens a new room, or joins [joinCode].
 class Gamesettings extends StatefulWidget {
-  const Gamesettings({super.key});
+  final String? joinCode;
+  const Gamesettings({super.key, this.joinCode});
+
   @override
   State<Gamesettings> createState() => _GamesettingsState();
 }
 
 class _GamesettingsState extends State<Gamesettings> {
-  //initialized variables like selectedcolor,selectedtimer,roomcode
-  Color? selectedColor;
-  int selectedTimer = 10;
-  late String roomCode;
+  bool _busy = false;
 
-  @override
-  void initState() {
-    super.initState();
-    roomCode = _generateRoomCode();
-  }
+  bool get _isHost => widget.joinCode == null;
 
-  String _generateRoomCode() {
-    const chars = 'ABCDEFGHIJKLMNPQRSTUVWXYZ123456789';
-    Random rand = Random();
-    return String.fromCharCodes(Iterable.generate(
-        6, (_) => chars.codeUnitAt(rand.nextInt(chars.length))));
-  }
+  Future<void> _enterRoom(Color color, List<int> board) async {
+    final user = AppServices.user;
+    if (user == null) {
+      showMessage(context, 'Sign in again to play online');
+      return;
+    }
+    setState(() => _busy = true);
 
-  void _navigateToCustomizeBoard() async {
-    final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser == null) return;
+    try {
+      final code = widget.joinCode ?? await _unusedCode();
+      final room = AppServices.room(code);
 
-    final userDoc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(currentUser.uid)
-        .get();
-    final userData = userDoc.data();
-    final name = userData?['name'] ?? 'Unknown';
-    final photoUrl = userData?['photoUrl'] ?? '';
+      if (!_isHost && (await room.get()).data()?['gameStarted'] == true) {
+        if (!mounted) return;
+        showMessage(context, 'This game has already started');
+        setState(() => _busy = false);
+        return;
+      }
 
-    await FirebaseFirestore.instance.collection('rooms').doc(roomCode).set({
-      'selectedColor': selectedColor?.value.toRadixString(16) ?? 'FF2196F3',
-      'selectedTimer': selectedTimer,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+      final batch = AppServices.firestore.batch();
+      if (_isHost) {
+        batch.set(room, {
+          // Installed copies of the previous version read these two fields.
+          'selectedColor': color.toARGB32().toRadixString(16),
+          'selectedTimer': 10,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      batch.set(room.collection('players').doc(user.uid), {
+        'uid': user.uid,
+        'name': user.displayName ?? 'Guest',
+        'photoUrl': user.photoURL ?? '',
+        'color': color.toARGB32(),
+        'isHost': _isHost,
+        'joinedAt': FieldValue.serverTimestamp(),
+      });
+      await batch.commit();
 
-    await FirebaseFirestore.instance
-        .collection('rooms')
-        .doc(roomCode)
-        .collection('players')
-        .doc(currentUser.uid)
-        .set({
-      'name': name,
-      'photoUrl': photoUrl,
-      'color': selectedColor?.value.toRadixString(16),
-      'isHost': true,
-      'joinedAt': FieldValue.serverTimestamp(),
-    });
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => Customizeboard(
-          selectedColor: selectedColor ?? Colors.deepPurpleAccent,
-          selectedTimer: selectedTimer,
-          roomCode: roomCode,
-        ),
-      ),
-    );
-  }
-
-  Widget _colorOption(Color color) => GestureDetector(
-        onTap: () => setState(() => selectedColor = color),
-        child: Container(
-          margin: EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selectedColor == color
-                  ? Colors.greenAccent
-                  : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: CircleAvatar(
-            radius: 18,
-            backgroundColor: color,
-            child: selectedColor == color
-                ? Icon(Icons.check, color: Colors.white, size: 16)
-                : null,
-          ),
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              Room(roomCode: code, selectedColor: color, customBoard: board),
         ),
       );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showMessage(
+          context,
+          _isHost
+              ? "Couldn't open the room. Check your connection and try again."
+              : "Couldn't join the room. Check your connection and try again.");
+    }
+  }
 
-  Widget _timerOption(int timer) => GestureDetector(
-        onTap: () => setState(() => selectedTimer = timer),
-        child: Container(
-          width: 45,
-          height: 45,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-                color: selectedTimer == timer ? Colors.green : Colors.red,
-                width: 2),
-          ),
-          child: Text("${timer}s", style: TextStyle(color: Colors.white)),
-        ),
-      );
+  Future<String> _unusedCode() async {
+    while (true) {
+      final code = BingoRules.newRoomCode();
+      if (!(await AppServices.room(code).get()).exists) return code;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Color(0xFF171717),
-      appBar: AppBar(
-        backgroundColor: Color(0xFF171717),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new, color: Colors.white),
-          onPressed: () => Navigator.pushReplacement(
-              context, MaterialPageRoute(builder: (_) => Multiplayer())),
-        ),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text("Host",
-              style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 25,
-                  fontWeight: FontWeight.bold)),
-          SizedBox(height: 10),
-          Text("Game Settings",
-              style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 25,
-                  fontWeight: FontWeight.bold)),
-          SizedBox(height: 40),
-          Text("Choose your colour:",
-              style: TextStyle(
-                  color: Colors.white54,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold)),
-          SizedBox(height: 10),
-          Row(children: [
-            _colorOption(Colors.deepPurpleAccent),
-            _colorOption(Colors.pink),
-            _colorOption(Colors.redAccent),
-            _colorOption(Colors.purpleAccent),
-            _colorOption(Colors.orangeAccent),
-          ]),
-          SizedBox(height: 40),
-          Text("Timer:",
-              style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold)),
-          SizedBox(height: 10),
-          Row(children: [
-            _timerOption(10),
-            SizedBox(width: 10),
-            _timerOption(20),
-            SizedBox(width: 10),
-            _timerOption(30)
-          ]),
-          SizedBox(
-            height: 40,
-          ),
-          Row(
-            children: [
-              Text(
-                "Room ID :",
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold),
-              ),
-              SizedBox(
-                width: 10,
-              ),
-              Text(
-                roomCode,
-                style: TextStyle(
-                    color: Colors.greenAccent,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold),
-              )
-            ],
-          ),
-          Spacer(),
-          Center(
-            child: SizedBox(
-              height: 50,
-              width: 300,
-              child: ElevatedButton(
-                onPressed: _navigateToCustomizeBoard,
-                style: ElevatedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  backgroundColor: Color(0xff007ef3),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                child: Text("CONTINUE",
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-              ),
-            ),
-          ),
-          SizedBox(height: 20),
-        ]),
-      ),
+    return BoardSetup(
+      title: 'Your board',
+      actionLabel: _isHost ? 'Open room' : 'Join room',
+      busy: _busy,
+      onDone: _enterRoom,
     );
   }
 }
