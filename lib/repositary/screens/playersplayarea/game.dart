@@ -19,9 +19,13 @@ import '../widgets/game_table.dart';
 ///    If a called number completes 5 lines for several players at once,
 ///    the player who called it wins.
 ///
+/// A player who takes longer than 30 seconds can be skipped. Their turns are
+/// passed over until they say they are back.
+///
 /// Firestore layout
 ///   rooms/{code}:  calledNumbers: [int], currentTurn: uid, lastCaller: uid,
 ///                  winner: uid
+///                  awayPlayers: [uid]
 ///   rooms/{code}/players/{uid}: uid, name, photoUrl, color, joinedAt
 class Game extends StatefulWidget {
   final Color selectedColor;
@@ -40,6 +44,8 @@ class Game extends StatefulWidget {
 }
 
 class _GameState extends State<Game> {
+  static const Duration _skipAfter = Duration(seconds: 30);
+
   final user = AppServices.user;
 
   late final DocumentReference<Map<String, dynamic>> _roomRef;
@@ -51,6 +57,7 @@ class _GameState extends State<Game> {
   List<int> calledNumbers = [];
   String? currentTurnUid;
   String? lastCaller;
+  List<String> awayUids = []; // skipped, and not back yet
   String? winnerId;
   String _resultText = ''; // kept, as the winner may leave the room first
 
@@ -58,6 +65,11 @@ class _GameState extends State<Game> {
   late final List<int> numbers = widget.customBoard;
   bool _playing = false; // waiting for our own call to be saved
   bool _claiming = false;
+
+  // Runs while we wait for one call by somebody else
+  Timer? _skipTimer;
+  (String?, int)? _watchedTurn;
+  bool _canSkip = false;
 
   @override
   void initState() {
@@ -73,6 +85,7 @@ class _GameState extends State<Game> {
   void dispose() {
     _roomSub?.cancel();
     _playersSub?.cancel();
+    _skipTimer?.cancel();
     super.dispose();
   }
 
@@ -94,10 +107,9 @@ class _GameState extends State<Game> {
 
   String _nextUidAfter(String uid) {
     final uids = _playerUids;
-    if (uids.isEmpty) return uid;
     final i = uids.indexOf(uid);
-    if (i == -1) return uids.first;
-    return uids[(i + 1) % uids.length];
+    final others = [...uids.skip(i + 1), ...uids.take(i < 0 ? 0 : i)];
+    return others.firstWhere((u) => !awayUids.contains(u), orElse: () => uid);
   }
 
   String _nameOf(String? uid) {
@@ -140,6 +152,7 @@ class _GameState extends State<Game> {
       });
 
       setState(() => joinedPlayers = players);
+      _watchTurn();
     });
   }
 
@@ -157,10 +170,13 @@ class _GameState extends State<Game> {
             .toList();
         currentTurnUid = data['currentTurn'] as String?;
         lastCaller = data['lastCaller'] as String?;
+        awayUids = List<String>.from(data['awayPlayers'] ?? []);
 
         justEnded = newWinner != null && winnerId == null;
         winnerId = newWinner;
       });
+
+      _watchTurn();
 
       if (justEnded) {
         setState(() => _resultText =
@@ -173,6 +189,50 @@ class _GameState extends State<Game> {
   }
 
   // ---------------------------------------------------------- Game logic
+
+  /// Offers to skip the current player when their call takes too long.
+  void _watchTurn() {
+    final turn = (_effectiveTurnUid, calledNumbers.length);
+    if (turn == _watchedTurn && winnerId == null) return;
+    _watchedTurn = turn;
+    _skipTimer?.cancel();
+    setState(() => _canSkip = false);
+
+    if (winnerId != null || turn.$1 == null || turn.$1 == user?.uid) return;
+    _skipTimer = Timer(_skipAfter, () => setState(() => _canSkip = true));
+  }
+
+  Future<void> _skipPlayer(String uid) async {
+    final calls = calledNumbers.length;
+    final next = _nextUidAfter(uid);
+    setState(() => _canSkip = false);
+    try {
+      await AppServices.firestore.runTransaction((tx) async {
+        final data = (await tx.get(_roomRef)).data() ?? {};
+        // They called after all, or somebody else has skipped them already.
+        final stored = data['currentTurn'] as String?;
+        final storedCalls = (data['calledNumbers'] ?? []) as List;
+        if (stored != currentTurnUid || storedCalls.length != calls) return;
+
+        tx.update(_roomRef, {
+          'currentTurn': next,
+          'awayPlayers': FieldValue.arrayUnion([uid]),
+        });
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _canSkip = true);
+      showMessage(context, "Couldn't skip the turn. Try again.");
+    }
+  }
+
+  void _comeBack() {
+    _roomRef.update({
+      'awayPlayers': FieldValue.arrayRemove([user!.uid]),
+    }).catchError((Object e) {
+      debugPrint('Could not come back: $e');
+    });
+  }
 
   /// Claim the win once this board has 5 lines and nobody has won yet.
   Future<void> _maybeClaimWin() async {
@@ -306,7 +366,23 @@ class _GameState extends State<Game> {
       onTapNumber: _onTapNumber,
       onExit: _onExit,
       rivals: _buildPlayers(turnUid),
+      action: _buildAction(turnUid),
     );
+  }
+
+  Widget? _buildAction(String? turnUid) {
+    if (winnerId != null) return null;
+    if (awayUids.contains(user?.uid)) {
+      return PrimaryButton(
+          label: "You were skipped. I'm back", onPressed: _comeBack);
+    }
+    if (_canSkip && turnUid != null) {
+      return PrimaryButton(
+        label: 'Skip ${_nameOf(turnUid)}',
+        onPressed: () => _skipPlayer(turnUid),
+      );
+    }
+    return null;
   }
 
   Widget _buildPlayers(String? turnUid) {
@@ -341,7 +417,9 @@ class _GameState extends State<Game> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 110),
                   child: Text(
-                    _nameOf(player['uid']),
+                    awayUids.contains(player['uid'])
+                        ? '${_nameOf(player['uid'])} (away)'
+                        : _nameOf(player['uid']),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context)
