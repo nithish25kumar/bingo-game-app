@@ -17,7 +17,6 @@ class _SiginpageState extends State<Siginpage>
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  @override
   Future<void> signInWithGoogle() async {
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
@@ -31,6 +30,7 @@ class _SiginpageState extends State<Siginpage>
 
       final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
 
+      if (!mounted) return;
       if (googleUser == null) {
         Uihelper.showSnackBar(context, "Sign in aborted");
         return;
@@ -63,12 +63,14 @@ class _SiginpageState extends State<Siginpage>
           });
         }
 
+        if (!mounted) return;
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => Selectmode()),
         );
       }
     } catch (e) {
+      if (!mounted) return;
       Uihelper.showSnackBar(context, "Error: ${e.toString()}");
     }
   }
