@@ -1,6 +1,6 @@
-🎯 **Five Line Bingo – A Flutter Bingo Game**
+🎯 **Bingo Turns – A Flutter Bingo Game**
 
-Five Line Bingo is a turn-based Bingo game built with Flutter and Firebase. Play online with friends in a private room, or play a quick game against a bot.
+Bingo Turns is a turn-based Bingo game built with Flutter and Firebase. Play online with friends in a private room, or play a quick game against a bot.
 
 ![Home, board setup and game screens](docs/screens.png)
 
