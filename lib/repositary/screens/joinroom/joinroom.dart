@@ -128,7 +128,7 @@ class _JoinroomState extends State<Joinroom> {
 
                                 final userData = userDoc.data();
                                 final name = userData?['name'] ?? 'Unknown';
-                                final photoUrl = userData?['photoUrl'] ?? '';
+                                final photoUrl = userData?['photo'] ?? '';
 
                                 final roomDoc = await FirebaseFirestore.instance
                                     .collection('rooms')
