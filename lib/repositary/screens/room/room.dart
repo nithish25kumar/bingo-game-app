@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bingo/repositary/screens/multiplayer/multiplayer.dart';
 import 'package:bingo/repositary/screens/playersplayarea/game.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -25,7 +27,8 @@ class Room extends StatefulWidget {
 }
 
 class _RoomState extends State<Room> {
-  late bool isHost = false;
+  StreamSubscription? _roomSub;
+  bool isHost = false;
   final currentUser = FirebaseAuth.instance.currentUser;
 
   @override
@@ -35,14 +38,36 @@ class _RoomState extends State<Room> {
     listenForGameStart();
   }
 
+  @override
+  void dispose() {
+    _roomSub?.cancel();
+    super.dispose();
+  }
+
+  /// Without this, a player who backs out stays in the turn order.
+  Future<void> _leaveRoom() async {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => Multiplayer()),
+    );
+    if (currentUser == null) return;
+    await FirebaseFirestore.instance
+        .collection('rooms')
+        .doc(widget.roomCode)
+        .collection('players')
+        .doc(currentUser!.uid)
+        .delete();
+  }
+
   void listenForGameStart() {
-    FirebaseFirestore.instance
+    _roomSub = FirebaseFirestore.instance
         .collection('rooms')
         .doc(widget.roomCode)
         .snapshots()
         .listen((doc) {
       final data = doc.data();
-      if (data != null && data['gameStarted'] == true) {
+      if (mounted && data != null && data['gameStarted'] == true) {
+        _roomSub?.cancel();
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
@@ -67,7 +92,7 @@ class _RoomState extends State<Room> {
         .doc(currentUser!.uid)
         .get();
 
-    if (playerDoc.exists) {
+    if (mounted && playerDoc.exists) {
       setState(() {
         isHost = playerDoc.data()?['isHost'] ?? false;
       });
@@ -82,12 +107,7 @@ class _RoomState extends State<Room> {
         backgroundColor: Color(0xFF171717),
         elevation: 0,
         leading: IconButton(
-          onPressed: () {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => Multiplayer()),
-            );
-          },
+          onPressed: _leaveRoom,
           icon: Icon(Icons.arrow_back_ios_new, color: Colors.white),
         ),
       ),
